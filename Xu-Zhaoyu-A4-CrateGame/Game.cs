@@ -15,6 +15,11 @@ public class Game
     private Crate[] crates = new Crate[4];
     private Dock[] docks = new Dock[4];
 
+    // An index of -1 means there is no selected crate.
+    private int selectedCrate;
+
+    private string message = "";
+
     public void Setup()
     {
         Window.SetTitle("Ice Freight");
@@ -24,6 +29,7 @@ public class Game
 
     public void Update()
     {
+        ReadPlayerInput();
         DrawScene();
     }
 
@@ -42,11 +48,45 @@ public class Game
         crates[1] = new Crate(TilePosition(4, 5), 1);
         crates[2] = new Crate(TilePosition(8, 1), 2);
         crates[3] = new Crate(TilePosition(9, 5), 3);
+
+        selectedCrate = -1;
+        message = "No crate selected.";
     }
 
     private Vector2 TilePosition(int column, int row)
     {
         return boardOrigin + new Vector2(column * tileSize, row * tileSize);
+    }
+
+    private void ReadPlayerInput()
+    {
+        if (Input.IsMouseButtonPressed(MouseButton.Left))
+        {
+            SelectCrate(Input.GetMousePosition());
+        }
+    }
+
+    private void SelectCrate(Vector2 mousePosition)
+    {
+        selectedCrate = -1;
+        message = "No crate selected.";
+
+        for (int i = 0; i < crates.Length; i++)
+        {
+            Crate crate = crates[i];
+            if (IsPointInTile(mousePosition, crate.position))
+            {
+                selectedCrate = i;
+                message = $"Crate {crate.dockIndex + 1} selected.";
+                break;
+            }
+        }
+    }
+
+    private bool IsPointInTile(Vector2 point, Vector2 tilePosition)
+    {
+        return point.X >= tilePosition.X && point.X < tilePosition.X + tileSize
+            && point.Y >= tilePosition.Y && point.Y < tilePosition.Y + tileSize;
     }
 
     private void DrawScene()
@@ -81,10 +121,12 @@ public class Game
         for (int i = 0; i < crates.Length; i++)
         {
             Crate crate = crates[i];
-            crate.DrawCrate(tileSize, docks[crate.dockIndex].color);
+            crate.DrawCrate(tileSize, docks[crate.dockIndex].color, i == selectedCrate);
         }
 
         Text.Draw("ICE FREIGHT", new Vector2(150, 20));
+        Text.Draw("Click a crate to highlight it.", new Vector2(150, 78));
+        Text.Draw(message, new Vector2(150, 541));
     }
 }
 
@@ -99,11 +141,17 @@ public class Crate
         this.dockIndex = dockIndex;
     }
 
-    public void DrawCrate(float tileSize, Color color)
+    public void DrawCrate(float tileSize, Color color, bool isSelected)
     {
         Draw.FillColor = color;
         Draw.LineColor = Color.DarkGray;
         Draw.LineSize = 2;
+
+        if (isSelected)
+        {
+            Draw.LineColor = Color.Black;
+            Draw.LineSize = 4;
+        }
 
         Draw.Rectangle(position.X + 5, position.Y + 5, tileSize - 10, tileSize - 10);
         Text.Draw($"{dockIndex + 1}", position + new Vector2(17, 12));
