@@ -26,7 +26,11 @@ public class Game
     private Vector2 slideDirection;
     private float slideSpeed = 480f;
 
+    private int moveLimit = 16;
+    private int movesUsed;
     private int cratesDocked;
+    private bool won;
+    private bool lost;
     private string message = "";
 
     public void Setup()
@@ -38,13 +42,16 @@ public class Game
 
     public void Update()
     {
-        if (slidingCrate >= 0)
+        if (!won && !lost)
         {
-            MoveCrate(Time.DeltaTime);
-        }
-        else
-        {
-            ReadPlayerInput();
+            if (slidingCrate >= 0)
+            {
+                MoveCrate(Time.DeltaTime);
+            }
+            else
+            {
+                ReadPlayerInput();
+            }
         }
 
         DrawScene();
@@ -72,7 +79,10 @@ public class Game
 
         selectedCrate = -1;
         slidingCrate = -1;
+        movesUsed = 0;
         cratesDocked = 0;
+        won = false;
+        lost = false;
         message = "Match each crate to its numbered dock.";
     }
 
@@ -166,6 +176,7 @@ public class Game
             slideTarget = target;
             slideDirection = Vector2.Normalize(target - crate.position);
             slidingCrate = selectedCrate;
+            movesUsed++;
             message = $"Crate {crate.dockIndex + 1} sliding...";
         }
     }
@@ -227,6 +238,18 @@ public class Game
                 selectedCrate = -1;
                 message = $"Crate {crate.dockIndex + 1} docked. Click another crate.";
             }
+
+            // Check for a win first so docking on the final move still wins.
+            if (cratesDocked == crates.Length)
+            {
+                won = true;
+                message = "YOU WIN! All four crates docked.";
+            }
+            else if (movesUsed >= moveLimit)
+            {
+                lost = true;
+                message = "YOU LOSE! Out of moves.";
+            }
         }
     }
 
@@ -271,7 +294,7 @@ public class Game
         }
 
         Text.Draw("ICE FREIGHT", new Vector2(150, 20));
-        Text.Draw($"Docked: {cratesDocked}/{crates.Length}", new Vector2(150, 49));
+        Text.Draw($"Moves: {movesUsed}/{moveLimit}     Docked: {cratesDocked}/{crates.Length}", new Vector2(150, 49));
         Text.Draw("Click a crate and tap an arrow key to slide.", new Vector2(150, 78));
         Text.Draw(message, new Vector2(150, 541));
     }
