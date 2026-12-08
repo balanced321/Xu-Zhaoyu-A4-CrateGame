@@ -42,6 +42,11 @@ public class Game
 
     public void Update()
     {
+        if (Input.IsKeyboardKeyPressed(KeyboardKey.R))
+        {
+            ResetBoard();
+        }
+
         if (!won && !lost)
         {
             if (slidingCrate >= 0)
@@ -243,12 +248,12 @@ public class Game
             if (cratesDocked == crates.Length)
             {
                 won = true;
-                message = "YOU WIN! All four crates docked.";
+                message = "YOU WIN! All four crates docked. Press R to restart.";
             }
             else if (movesUsed >= moveLimit)
             {
                 lost = true;
-                message = "YOU LOSE! Out of moves.";
+                message = "YOU LOSE! Out of moves. Press R to restart.";
             }
         }
     }
@@ -295,7 +300,7 @@ public class Game
 
         Text.Draw("ICE FREIGHT", new Vector2(150, 20));
         Text.Draw($"Moves: {movesUsed}/{moveLimit}     Docked: {cratesDocked}/{crates.Length}", new Vector2(150, 49));
-        Text.Draw("Click a crate and tap an arrow key to slide.", new Vector2(150, 78));
+        Text.Draw("Click a crate. Tap an arrow to slide. R restarts.", new Vector2(150, 78));
         Text.Draw(message, new Vector2(150, 541));
     }
 }
