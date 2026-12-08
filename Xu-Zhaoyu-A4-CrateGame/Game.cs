@@ -11,12 +11,17 @@ public class Game
     private int rows = 8;
     private float tileSize = 50f;
     private Vector2 boardSize;
+    private Vector2 tileBounds;
 
     private Crate[] crates = new Crate[4];
     private Dock[] docks = new Dock[4];
 
-    // An index of -1 means there is no selected crate.
+    // An index of -1 means there is no selected or sliding crate.
     private int selectedCrate;
+    private int slidingCrate;
+    private Vector2 slideTarget;
+    private Vector2 slideDirection;
+    private float slideSpeed = 480f;
 
     private string message = "";
 
@@ -29,13 +34,22 @@ public class Game
 
     public void Update()
     {
-        ReadPlayerInput();
+        if (slidingCrate >= 0)
+        {
+            MoveCrate(Time.DeltaTime);
+        }
+        else
+        {
+            ReadPlayerInput();
+        }
+
         DrawScene();
     }
 
     private void ResetBoard()
     {
         boardSize = new Vector2(columns * tileSize, rows * tileSize);
+        tileBounds = new Vector2(tileSize, tileSize);
 
         // Tile coordinates start at the upper-left corner of the board.
         docks[0] = new Dock(TilePosition(9, 2), new Color(250, 179, 126), 1);
@@ -50,7 +64,8 @@ public class Game
         crates[3] = new Crate(TilePosition(9, 5), 3);
 
         selectedCrate = -1;
-        message = "No crate selected.";
+        slidingCrate = -1;
+        message = "Select a crate to test its slide.";
     }
 
     private Vector2 TilePosition(int column, int row)
@@ -64,12 +79,36 @@ public class Game
         {
             SelectCrate(Input.GetMousePosition());
         }
+
+        Vector2 direction = Vector2.Zero;
+
+        if (Input.IsKeyboardKeyPressed(KeyboardKey.Left))
+        {
+            direction = -Vector2.UnitX;
+        }
+        else if (Input.IsKeyboardKeyPressed(KeyboardKey.Right))
+        {
+            direction = Vector2.UnitX;
+        }
+        else if (Input.IsKeyboardKeyPressed(KeyboardKey.Up))
+        {
+            direction = -Vector2.UnitY;
+        }
+        else if (Input.IsKeyboardKeyPressed(KeyboardKey.Down))
+        {
+            direction = Vector2.UnitY;
+        }
+
+        if (selectedCrate >= 0 && direction != Vector2.Zero)
+        {
+            StartSlide(direction);
+        }
     }
 
     private void SelectCrate(Vector2 mousePosition)
     {
         selectedCrate = -1;
-        message = "No crate selected.";
+        message = "Click a crate to select it.";
 
         for (int i = 0; i < crates.Length; i++)
         {
@@ -77,7 +116,7 @@ public class Game
             if (IsPointInTile(mousePosition, crate.position))
             {
                 selectedCrate = i;
-                message = $"Crate {crate.dockIndex + 1} selected.";
+                message = $"Crate {crate.dockIndex + 1} selected. Tap an arrow key.";
                 break;
             }
         }
@@ -87,6 +126,79 @@ public class Game
     {
         return point.X >= tilePosition.X && point.X < tilePosition.X + tileSize
             && point.Y >= tilePosition.Y && point.Y < tilePosition.Y + tileSize;
+    }
+
+    private void StartSlide(Vector2 direction)
+    {
+        Crate crate = crates[selectedCrate];
+        Vector2 target = crate.position;
+        Vector2 step = direction * tileSize;
+        Vector2 nextTile = target + step;
+
+        // Find the last clear tile before animating the slide.
+        while (CanEnterTile(nextTile, selectedCrate))
+        {
+            target = nextTile;
+            nextTile += step;
+        }
+
+        if (target == crate.position)
+        {
+            message = "Blocked. Try another direction.";
+        }
+        else
+        {
+            slideTarget = target;
+            slideDirection = Vector2.Normalize(target - crate.position);
+            slidingCrate = selectedCrate;
+            message = $"Crate {crate.dockIndex + 1} sliding...";
+        }
+    }
+
+    private bool CanEnterTile(Vector2 position, int movingIndex)
+    {
+        // Check all four sides against the wall of the warehouse.
+        if (position.X < boardOrigin.X || position.X + tileSize > boardOrigin.X + boardSize.X
+            || position.Y < boardOrigin.Y || position.Y + tileSize > boardOrigin.Y + boardSize.Y)
+        {
+            return false;
+        }
+
+        // Other crates block the next tile when their rectangles overlap.
+        for (int i = 0; i < crates.Length; i++)
+        {
+            if (i != movingIndex && RectanglesOverlap(position, tileBounds, crates[i].position, tileBounds))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool RectanglesOverlap(Vector2 positionA, Vector2 sizeA, Vector2 positionB, Vector2 sizeB)
+    {
+        return positionA.X < positionB.X + sizeB.X && positionA.X + sizeA.X > positionB.X
+            && positionA.Y < positionB.Y + sizeB.Y && positionA.Y + sizeA.Y > positionB.Y;
+    }
+
+    private void MoveCrate(float deltaTime)
+    {
+        Crate crate = crates[slidingCrate];
+        Vector2 remaining = slideTarget - crate.position;
+        float distanceThisFrame = slideSpeed * deltaTime;
+
+        // Snap to the target if this frame would carry the crate past it.
+        if (remaining.Length() > distanceThisFrame)
+        {
+            crate.position += slideDirection * distanceThisFrame;
+        }
+        else
+        {
+            crate.position = slideTarget;
+            slidingCrate = -1;
+            message = "Tap an arrow to slide again, or click another crate.";
+        }
     }
 
     private void DrawScene()
@@ -125,7 +237,7 @@ public class Game
         }
 
         Text.Draw("ICE FREIGHT", new Vector2(150, 20));
-        Text.Draw("Click a crate to highlight it.", new Vector2(150, 78));
+        Text.Draw("Click a crate and tap an arrow key to slide.", new Vector2(150, 78));
         Text.Draw(message, new Vector2(150, 541));
     }
 }
