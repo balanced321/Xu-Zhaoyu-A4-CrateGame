@@ -3,6 +3,7 @@
 Ice Crate
 Open the solution in Visual Studio and run the game.
 How to Play
+-------------
 Control	Action
 Left-click	Select a crate.
 Arrow keys	Slide the selected crate.
