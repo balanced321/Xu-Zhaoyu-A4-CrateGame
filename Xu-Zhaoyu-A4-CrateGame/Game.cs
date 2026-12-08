@@ -12,6 +12,9 @@ public class Game
     private float tileSize = 50f;
     private Vector2 boardSize;
     private Vector2 tileBounds;
+    private Vector2 pillarSize;
+    private Vector2 leftPillar;
+    private Vector2 rightPillar;
 
     private Crate[] crates = new Crate[4];
     private Dock[] docks = new Dock[4];
@@ -23,6 +26,7 @@ public class Game
     private Vector2 slideDirection;
     private float slideSpeed = 480f;
 
+    private int cratesDocked;
     private string message = "";
 
     public void Setup()
@@ -50,6 +54,9 @@ public class Game
     {
         boardSize = new Vector2(columns * tileSize, rows * tileSize);
         tileBounds = new Vector2(tileSize, tileSize);
+        pillarSize = new Vector2(tileSize, tileSize * 2);
+        leftPillar = TilePosition(3, 3);
+        rightPillar = TilePosition(6, 3);
 
         // Tile coordinates start at the upper-left corner of the board.
         docks[0] = new Dock(TilePosition(9, 2), new Color(250, 179, 126), 1);
@@ -65,7 +72,8 @@ public class Game
 
         selectedCrate = -1;
         slidingCrate = -1;
-        message = "Select a crate to test its slide.";
+        cratesDocked = 0;
+        message = "Match each crate to its numbered dock.";
     }
 
     private Vector2 TilePosition(int column, int row)
@@ -108,12 +116,12 @@ public class Game
     private void SelectCrate(Vector2 mousePosition)
     {
         selectedCrate = -1;
-        message = "Click a crate to select it.";
+        message = "Click a crate that still needs to be docked.";
 
         for (int i = 0; i < crates.Length; i++)
         {
             Crate crate = crates[i];
-            if (IsPointInTile(mousePosition, crate.position))
+            if (!crate.isDocked && IsPointInTile(mousePosition, crate.position))
             {
                 selectedCrate = i;
                 message = $"Crate {crate.dockIndex + 1} selected. Tap an arrow key.";
@@ -131,14 +139,21 @@ public class Game
     private void StartSlide(Vector2 direction)
     {
         Crate crate = crates[selectedCrate];
+        Vector2 matchingDock = docks[crate.dockIndex].position;
         Vector2 target = crate.position;
         Vector2 step = direction * tileSize;
         Vector2 nextTile = target + step;
 
         // Find the last clear tile before animating the slide.
+        // Only the matching dock stops the crate early.
         while (CanEnterTile(nextTile, selectedCrate))
         {
             target = nextTile;
+            if (target == matchingDock)
+            {
+                break;
+            }
+
             nextTile += step;
         }
 
@@ -164,7 +179,13 @@ public class Game
             return false;
         }
 
-        // Other crates block the next tile when their rectangles overlap.
+        if (RectanglesOverlap(position, tileBounds, leftPillar, pillarSize)
+            || RectanglesOverlap(position, tileBounds, rightPillar, pillarSize))
+        {
+            return false;
+        }
+
+        // Docked crates also block slides.
         for (int i = 0; i < crates.Length; i++)
         {
             if (i != movingIndex && RectanglesOverlap(position, tileBounds, crates[i].position, tileBounds))
@@ -198,6 +219,14 @@ public class Game
             crate.position = slideTarget;
             slidingCrate = -1;
             message = "Tap an arrow to slide again, or click another crate.";
+
+            if (crate.position == docks[crate.dockIndex].position)
+            {
+                crate.isDocked = true;
+                cratesDocked++;
+                selectedCrate = -1;
+                message = $"Crate {crate.dockIndex + 1} docked. Click another crate.";
+            }
         }
     }
 
@@ -225,6 +254,11 @@ public class Game
             Draw.Line(boardOrigin.X, y, boardOrigin.X + boardSize.X, y);
         }
 
+        Draw.FillColor = new Color(65, 91, 111);
+        Draw.LineSize = 0;
+        Draw.Rectangle(leftPillar.X, leftPillar.Y, pillarSize.X, pillarSize.Y);
+        Draw.Rectangle(rightPillar.X, rightPillar.Y, pillarSize.X, pillarSize.Y);
+
         for (int i = 0; i < docks.Length; i++)
         {
             docks[i].DrawDock(tileSize);
@@ -237,6 +271,7 @@ public class Game
         }
 
         Text.Draw("ICE FREIGHT", new Vector2(150, 20));
+        Text.Draw($"Docked: {cratesDocked}/{crates.Length}", new Vector2(150, 49));
         Text.Draw("Click a crate and tap an arrow key to slide.", new Vector2(150, 78));
         Text.Draw(message, new Vector2(150, 541));
     }
@@ -246,11 +281,13 @@ public class Crate
 {
     public Vector2 position;
     public int dockIndex;
+    public bool isDocked;
 
     public Crate(Vector2 position, int dockIndex)
     {
         this.position = position;
         this.dockIndex = dockIndex;
+        isDocked = false;
     }
 
     public void DrawCrate(float tileSize, Color color, bool isSelected)
@@ -267,6 +304,13 @@ public class Crate
 
         Draw.Rectangle(position.X + 5, position.Y + 5, tileSize - 10, tileSize - 10);
         Text.Draw($"{dockIndex + 1}", position + new Vector2(17, 12));
+
+        if (isDocked)
+        {
+            Draw.FillColor = new Color(48, 160, 86);
+            Draw.LineSize = 0;
+            Draw.Circle(position.X + 36, position.Y + 36, 4);
+        }
     }
 }
 
