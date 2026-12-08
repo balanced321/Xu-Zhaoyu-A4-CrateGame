@@ -16,6 +16,7 @@ public class Game
     private Vector2 leftPillar;
     private Vector2 rightPillar;
 
+    // Keep the pieces in arrays so loops can check and draw them.
     private Crate[] crates = new Crate[4];
     private Dock[] docks = new Dock[4];
 
@@ -35,6 +36,7 @@ public class Game
 
     public void Setup()
     {
+        // Set the window size and place the starting pieces.
         Window.SetTitle("Ice Freight");
         Window.SetSize(800, 600);
         ResetBoard();
@@ -42,6 +44,7 @@ public class Game
 
     public void Update()
     {
+        // Check R first so the player can restart after a win or loss.
         if (Input.IsKeyboardKeyPressed(KeyboardKey.R))
         {
             ResetBoard();
@@ -49,6 +52,7 @@ public class Game
 
         if (!won && !lost)
         {
+            // Finish the current slide before reading another move.
             if (slidingCrate >= 0)
             {
                 MoveCrate(Time.DeltaTime);
@@ -82,6 +86,7 @@ public class Game
         crates[2] = new Crate(TilePosition(8, 1), 2);
         crates[3] = new Crate(TilePosition(9, 5), 3);
 
+        // Clear the selection, moves, and result for a fresh game.
         selectedCrate = -1;
         slidingCrate = -1;
         movesUsed = 0;
@@ -103,6 +108,7 @@ public class Game
             SelectCrate(Input.GetMousePosition());
         }
 
+        // Use one of four directions for each arrow-key press.
         Vector2 direction = Vector2.Zero;
 
         if (Input.IsKeyboardKeyPressed(KeyboardKey.Left))
@@ -130,6 +136,7 @@ public class Game
 
     private void SelectCrate(Vector2 mousePosition)
     {
+        // Clear the old highlight before checking the clicked tile.
         selectedCrate = -1;
         message = "Click a crate that still needs to be docked.";
 
@@ -215,6 +222,7 @@ public class Game
 
     private bool RectanglesOverlap(Vector2 positionA, Vector2 sizeA, Vector2 positionB, Vector2 sizeB)
     {
+        // A collision needs overlap on both axes. Tile edges can touch.
         return positionA.X < positionB.X + sizeB.X && positionA.X + sizeA.X > positionB.X
             && positionA.Y < positionB.Y + sizeB.Y && positionA.Y + sizeA.Y > positionB.Y;
     }
@@ -236,6 +244,7 @@ public class Game
             slidingCrate = -1;
             message = "Tap an arrow to slide again, or click another crate.";
 
+            // Lock the crate once it reaches its own dock.
             if (crate.position == docks[crate.dockIndex].position)
             {
                 crate.isDocked = true;
@@ -287,6 +296,7 @@ public class Game
         Draw.Rectangle(leftPillar.X, leftPillar.Y, pillarSize.X, pillarSize.Y);
         Draw.Rectangle(rightPillar.X, rightPillar.Y, pillarSize.X, pillarSize.Y);
 
+        // Draw the docks first so crates appear on top.
         for (int i = 0; i < docks.Length; i++)
         {
             docks[i].DrawDock(tileSize);
@@ -324,6 +334,7 @@ public class Crate
         Draw.LineColor = Color.DarkGray;
         Draw.LineSize = 2;
 
+        // A thicker outline shows the selected crate.
         if (isSelected)
         {
             Draw.LineColor = Color.Black;
